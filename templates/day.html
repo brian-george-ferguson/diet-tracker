@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}{{ display_date }} — Diet Tracker{% endblock %}
+{% block body %}
+<section class="day-header">
+  <a class="nav-arrow" href="{{ url_for('day_view', entry_date=prev_day) }}">&larr; Prev</a>
+  <div>
+    <h1>{{ display_date }}</h1>
+    <form method="get" action="{{ url_for('day_view', entry_date=entry_date) }}" class="date-jump">
+      <input type="date" name="goto" value="{{ entry_date }}"
+             onchange="window.location='/day/'+this.value">
+    </form>
+  </div>
+  <a class="nav-arrow" href="{{ url_for('day_view', entry_date=next_day) }}">Next &rarr;</a>
+</section>
+
+<section class="totals-grid">
+  {% set targets = {
+    'calories': settings.target_calories|float,
+    'protein': settings.target_protein|float,
+    'carbs': settings.target_carbs|float,
+    'fat': settings.target_fat|float
+  } %}
+  {% for key, label, unit in [
+    ('calories','Calories','kcal'),
+    ('protein','Protein','g'),
+    ('carbs','Carbs','g'),
+    ('fat','Fat','g')
+  ] %}
+  {% set v = totals[key] %}
+  {% set t = targets[key] %}
+  {% set pct = (v / t * 100) if t > 0 else 0 %}
+  <div class="totals-card">
+    <div class="card-label">{{ label }}</div>
+    <div class="card-value">{{ '%.0f' % v }}<span class="unit"> / {{ '%.0f' % t }} {{ unit }}</span></div>
+    <div class="bar"><div class="bar-fill" style="width: {{ [pct, 100]|min }}%"></div></div>
+    <div class="card-pct">{{ '%.0f' % pct }}%</div>
+  </div>
+  {% endfor %}
+
+  {% set net = totals.calories - burned %}
+  <div class="totals-card">
+    <div class="card-label">Burned</div>
+    <div class="card-value">{{ '%.0f' % burned }}<span class="unit"> kcal</span></div>
+    <div class="card-pct">Net: {{ '%.0f' % net }} kcal</div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Add food to this day</h2>
+  <form method="post" class="row-form">
+    <label>
+      Meal
+      <select name="meal">
+        <option value="breakfast">Breakfast</option>
+        <option value="lunch">Lunch</option>
+        <option value="dinner">Dinner</option>
+        <option value="snack">Snack</option>
+        <option value="other">Other</option>
+      </select>
+    </label>
+    <label class="grow">
+      Food / Meal
+      <select name="food_id" required>
+        {% for f in foods %}
+          <option value="{{ f.id }}">{{ f.name }} ({{ f.serving_unit }})</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      Servings
+      <input type="number" name="servings" step="0.1" min="0.1" value="1">
+    </label>
+    <button type="submit">Add</button>
+  </form>
+  {% if not foods %}
+    <p class="hint">No foods yet. <a href="{{ url_for('foods') }}">Add some on the Foods page</a>.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Food log</h2>
+  {% if entries %}
+  <table>
+    <thead>
+      <tr><th>Meal</th><th>Food</th><th>Servings</th><th>kcal</th><th>P</th><th>C</th><th>F</th><th></th></tr>
+    </thead>
+    <tbody>
+    {% for e in entries %}
+      <tr>
+        <td class="meal-{{ e.meal }}">{{ e.meal|capitalize }}</td>
+        <td>{{ e.name }}</td>
+        <td>{{ '%.1f' % e.servings }} <span class="hint">{{ e.serving_unit }}</span></td>
+        <td>{{ '%.0f' % (e.calories * e.servings) }}</td>
+        <td>{{ '%.1f' % (e.protein * e.servings) }}</td>
+        <td>{{ '%.1f' % (e.carbs * e.servings) }}</td>
+        <td>{{ '%.1f' % (e.fat * e.servings) }}</td>
+        <td>
+          <form method="post" action="{{ url_for('delete_log', entry_id=e.id) }}"
+                onsubmit="return confirm('Remove this entry?');">
+            <button class="link-btn" type="submit">remove</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p class="hint">Nothing logged yet for this day.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Log exercise</h2>
+  <form method="post" action="{{ url_for('log_exercise', entry_date=entry_date) }}" class="row-form">
+    <label class="grow">
+      Activity
+      <input type="text" name="activity" value="Walking">
+    </label>
+    <label>
+      Distance (km)
+      <input type="number" name="distance_km" step="0.1" min="0" placeholder="e.g. 4.0">
+    </label>
+    <label>
+      Duration (min)
+      <input type="number" name="duration_min" step="1" min="0" placeholder="optional">
+    </label>
+    <label>
+      Pace
+      <select name="pace">
+        <option value="slow">Slow (~3 km/h)</option>
+        <option value="moderate" selected>Moderate (~5 km/h)</option>
+        <option value="brisk">Brisk (~6.5 km/h)</option>
+      </select>
+    </label>
+    <button type="submit">Log</button>
+  </form>
+  <p class="hint">Calories are estimated from MET × body weight × time. Enter distance, duration, or both.</p>
+</section>
+
+<section class="card">
+  <h2>Exercise log</h2>
+  {% if exercises %}
+  <table>
+    <thead>
+      <tr><th>Activity</th><th>Distance</th><th>Duration</th><th>Pace</th><th>kcal burned</th><th></th></tr>
+    </thead>
+    <tbody>
+    {% for x in exercises %}
+      <tr>
+        <td>{{ x.activity }}</td>
+        <td>{{ '%.1f' % x.distance_km }} km</td>
+        <td>{{ '%.0f' % x.duration_min }} min</td>
+        <td>{{ x.pace|capitalize }}</td>
+        <td>{{ '%.0f' % x.calories_burned }}</td>
+        <td>
+          <form method="post" action="{{ url_for('delete_exercise', entry_id=x.id) }}"
+                onsubmit="return confirm('Remove this exercise entry?');">
+            <button class="link-btn" type="submit">remove</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p class="hint">No exercise logged for this day.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Settings — Diet Tracker{% endblock %}
+{% block body %}
+<h1>Settings</h1>
+<section class="card">
+  <p class="hint">
+    Defaults are based on a 34 yr / 6'1" / 180 lb male at moderate activity
+    (TDEE &asymp; 2,500 kcal). Adjust to match your goals.
+  </p>
+  <form method="post" class="grid-form">
+    <label>Age (yrs)<input type="number" name="age" value="{{ settings.age }}" min="0"></label>
+    <label>Height (in)<input type="number" name="height_in" value="{{ settings.height_in }}" min="0"></label>
+    <label>Weight (lb)<input type="number" name="weight_lb" value="{{ settings.weight_lb }}" min="0"></label>
+    <label>Target calories (kcal)<input type="number" name="target_calories" value="{{ settings.target_calories }}" min="0"></label>
+    <label>Target protein (g)<input type="number" name="target_protein" value="{{ settings.target_protein }}" min="0"></label>
+    <label>Target carbs (g)<input type="number" name="target_carbs" value="{{ settings.target_carbs }}" min="0"></label>
+    <label>Target fat (g)<input type="number" name="target_fat" value="{{ settings.target_fat }}" min="0"></label>
+    <div class="full"><button type="submit">Save</button></div>
+  </form>
+</section>
+{% endblock %}

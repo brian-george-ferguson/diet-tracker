@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Foods — Diet Tracker{% endblock %}
+{% block body %}
+<h1>Foods &amp; meals</h1>
+
+<section class="card">
+  <h2>Add new</h2>
+  <form method="post" class="grid-form">
+    <label>
+      Name
+      <input name="name" required maxlength="120">
+    </label>
+    <label>
+      Type
+      <select name="kind">
+        <option value="food">Food</option>
+        <option value="meal">Meal</option>
+      </select>
+    </label>
+    <label>
+      Serving unit
+      <input name="serving_unit" placeholder="e.g. cup, 100g, slice" value="serving">
+    </label>
+    <label>
+      Calories (kcal)
+      <input type="number" name="calories" step="0.1" min="0" required>
+    </label>
+    <label>
+      Protein (g)
+      <input type="number" name="protein" step="0.1" min="0" required>
+    </label>
+    <label>
+      Carbs (g)
+      <input type="number" name="carbs" step="0.1" min="0" required>
+    </label>
+    <label>
+      Fat (g)
+      <input type="number" name="fat" step="0.1" min="0" required>
+    </label>
+    <label class="full">
+      Notes
+      <input name="notes" placeholder="optional">
+    </label>
+    <div class="full"><button type="submit">Save</button></div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Library ({{ foods|length }})</h2>
+  {% if foods %}
+  <table>
+    <thead>
+      <tr><th>Type</th><th>Name</th><th>Per</th><th>kcal</th><th>P</th><th>C</th><th>F</th><th>Notes</th><th></th></tr>
+    </thead>
+    <tbody>
+    {% for f in foods %}
+      <tr>
+        <td>{{ f.kind|capitalize }}</td>
+        <td>{{ f.name }}</td>
+        <td>{{ f.serving_unit }}</td>
+        <td>{{ '%.0f' % f.calories }}</td>
+        <td>{{ '%.1f' % f.protein }}</td>
+        <td>{{ '%.1f' % f.carbs }}</td>
+        <td>{{ '%.1f' % f.fat }}</td>
+        <td class="hint">{{ f.notes or '' }}</td>
+        <td>
+          <form method="post" action="{{ url_for('delete_food', food_id=f.id) }}"
+                onsubmit="return confirm('Delete {{ f.name }}? Existing log entries using it will also be removed.');">
+            <button class="link-btn" type="submit">delete</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p class="hint">No foods yet — add your first one above.</p>
+  {% endif %}
+</section>
+{% endblock %}

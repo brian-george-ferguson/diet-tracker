@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}Overview — Diet Tracker{% endblock %}
+{% block body %}
+<h1>Macro overview</h1>
+
+<section class="card">
+  <form method="get" class="row-form">
+    <label>
+      Days
+      <select name="days" onchange="this.form.submit()">
+        {% for d in [7, 14, 30, 60, 90] %}
+          <option value="{{ d }}" {% if d == days %}selected{% endif %}>Last {{ d }} days</option>
+        {% endfor %}
+      </select>
+    </label>
+  </form>
+</section>
+
+<section class="charts-grid">
+  <div class="card chart-card">
+    <h2>Calories: intake vs burned</h2>
+    <canvas id="calChart"></canvas>
+  </div>
+  <div class="card chart-card">
+    <h2>Daily deficit / surplus</h2>
+    <p class="hint">
+      Baseline maintenance &asymp; {{ maintenance|int }} kcal/day
+      (Mifflin&ndash;St Jeor BMR &times; 1.2, from your age/height/weight).
+      Bars above 0 = deficit, below 0 = surplus. Days with no food logged are skipped.
+    </p>
+    <canvas id="deficitChart"></canvas>
+  </div>
+  <div class="card chart-card">
+    <h2>Macros (g) vs target</h2>
+    <canvas id="macroChart"></canvas>
+  </div>
+  <div class="card chart-card">
+    <h2>Today's macro split</h2>
+    <canvas id="todayPie"></canvas>
+  </div>
+  <div class="card chart-card">
+    <h2>Average daily intake</h2>
+    <canvas id="avgChart"></canvas>
+  </div>
+</section>
+
+<script>
+  const labels = {{ labels|tojson }};
+  const series = {{ series|tojson }};
+  const targets = {{ targets|tojson }};
+  const today = {{ today_totals|tojson }};
+  const todayBurned = {{ today_burned|tojson }};
+
+  const palette = {
+    cal: '#e76f51',
+    protein: '#2a9d8f',
+    carbs: '#e9c46a',
+    fat: '#f4a261',
+    burned: '#5a9bd4',
+    net: '#264653',
+    target: '#264653',
+  };
+
+  const burnedNeg = series.burned.map(v => -v);
+  new Chart(document.getElementById('calChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Intake', data: series.calories, backgroundColor: palette.cal },
+        { label: 'Burned', data: burnedNeg, backgroundColor: palette.burned },
+        { type: 'line', label: 'Net', data: series.net,
+          borderColor: palette.net, backgroundColor: palette.net,
+          tension: 0.2, pointRadius: 3, fill: false },
+        { type: 'line', label: 'Target', data: labels.map(() => targets.calories),
+          borderColor: palette.target, borderDash: [6, 4], pointRadius: 0, fill: false }
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: { y: { beginAtZero: true, ticks: { callback: v => Math.abs(v) } } },
+      plugins: {
+        tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${Math.abs(ctx.parsed.y).toFixed(0)} kcal` } }
+      }
+    }
+  });
+
+  const deficitColors = series.deficit.map(v => v >= 0 ? '#2a9d8f' : '#e76f51');
+  new Chart(document.getElementById('deficitChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Deficit (+) / Surplus (-)', data: series.deficit,
+          backgroundColor: deficitColors },
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: { y: { beginAtZero: true, title: { display: true, text: 'kcal' } } },
+      plugins: {
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const v = ctx.parsed.y;
+              const word = v >= 0 ? 'deficit' : 'surplus';
+              return `${Math.abs(v).toFixed(0)} kcal ${word}`;
+            }
+          }
+        }
+      }
+    }
+  });
+
+  new Chart(document.getElementById('macroChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Protein', data: series.protein, borderColor: palette.protein, backgroundColor: palette.protein, tension: 0.2 },
+        { label: 'Carbs', data: series.carbs, borderColor: palette.carbs, backgroundColor: palette.carbs, tension: 0.2 },
+        { label: 'Fat', data: series.fat, borderColor: palette.fat, backgroundColor: palette.fat, tension: 0.2 },
+        { label: 'Protein target', data: labels.map(() => targets.protein),
+          borderColor: palette.protein, borderDash: [4,4], pointRadius: 0, fill: false },
+        { label: 'Carbs target', data: labels.map(() => targets.carbs),
+          borderColor: palette.carbs, borderDash: [4,4], pointRadius: 0, fill: false },
+        { label: 'Fat target', data: labels.map(() => targets.fat),
+          borderColor: palette.fat, borderDash: [4,4], pointRadius: 0, fill: false },
+      ]
+    },
+    options: { responsive: true, scales: { y: { beginAtZero: true } } }
+  });
+
+  const pCal = today.protein * 4, cCal = today.carbs * 4, fCal = today.fat * 9;
+  new Chart(document.getElementById('todayPie'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Protein (kcal)', 'Carbs (kcal)', 'Fat (kcal)'],
+      datasets: [{ data: [pCal, cCal, fCal],
+                   backgroundColor: [palette.protein, palette.carbs, palette.fat] }]
+    },
+    options: { responsive: true }
+  });
+
+  const avg = (arr) => arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : 0;
+  new Chart(document.getElementById('avgChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Intake', 'Burned', 'Net', 'Protein (g)', 'Carbs (g)', 'Fat (g)'],
+      datasets: [
+        { label: 'Average',
+          data: [avg(series.calories), avg(series.burned), avg(series.net),
+                 avg(series.protein), avg(series.carbs), avg(series.fat)],
+          backgroundColor: [palette.cal, palette.burned, palette.net,
+                            palette.protein, palette.carbs, palette.fat] },
+        { label: 'Target',
+          data: [targets.calories, 0, targets.calories,
+                 targets.protein, targets.carbs, targets.fat],
+          backgroundColor: palette.target }
+      ]
+    },
+    options: { responsive: true, scales: { y: { beginAtZero: true } } }
+  });
+</script>
+{% endblock %}
