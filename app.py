@@ -89,6 +89,7 @@ def init_db():
         "target_protein": "180",
         "target_carbs": "250",
         "target_fat": "80",
+        "target_walk_km": "0",
     }
     for k, v in defaults.items():
         con.execute(
@@ -417,11 +418,23 @@ def overview():
             for d in labels
         ],
     }
+    try:
+        target_walk_km = float(settings.get("target_walk_km", 0) or 0)
+    except ValueError:
+        target_walk_km = 0.0
+    try:
+        weight_lb = float(settings.get("weight_lb", 180))
+    except ValueError:
+        weight_lb = 180.0
+    walk_goal_kcal, _, _ = estimate_walk(target_walk_km, 0, "moderate", weight_lb)
+
     targets = {
         "calories": float(settings.get("target_calories", 2500)),
         "protein": float(settings.get("target_protein", 180)),
         "carbs": float(settings.get("target_carbs", 250)),
         "fat": float(settings.get("target_fat", 80)),
+        "walk_km": target_walk_km,
+        "burned": round(walk_goal_kcal, 1),
     }
     today_iso = date.today().isoformat()
     today_totals = day_totals(today_iso)
@@ -452,6 +465,7 @@ def settings():
             "target_protein",
             "target_carbs",
             "target_fat",
+            "target_walk_km",
         ]:
             value = request.form.get(key, "").strip()
             if value:

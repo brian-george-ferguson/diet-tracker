@@ -147,23 +147,49 @@
     .filter(i => i >= 0);
   const pick = (arr) => loggedIdx.map(i => arr[i]);
   const avg = (arr) => arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : 0;
+  const avgIntake  = avg(pick(series.calories));
+  const avgBurned  = avg(pick(series.burned));
+  const avgNet     = avg(pick(series.net));
+  const avgProtein = avg(pick(series.protein));
+  const avgCarbs   = avg(pick(series.carbs));
+  const avgFat     = avg(pick(series.fat));
+  const loggedLabel = `${loggedIdx.length} logged ${loggedIdx.length === 1 ? 'day' : 'days'}`;
   new Chart(document.getElementById('avgChart'), {
     type: 'bar',
     data: {
       labels: ['Intake', 'Burned', 'Net', 'Protein (g)', 'Carbs (g)', 'Fat (g)'],
       datasets: [
-        { label: `Average (${loggedIdx.length} logged ${loggedIdx.length === 1 ? 'day' : 'days'})`,
-          data: [avg(pick(series.calories)), avg(pick(series.burned)), avg(pick(series.net)),
-                 avg(pick(series.protein)), avg(pick(series.carbs)), avg(pick(series.fat))],
+        { label: `Average kcal (${loggedLabel})`,
+          data: [avgIntake, avgBurned, avgNet, null, null, null],
           backgroundColor: [palette.cal, palette.burned, palette.net,
-                            palette.protein, palette.carbs, palette.fat] },
-        { label: 'Target',
-          data: [targets.calories, 0, targets.calories,
-                 targets.protein, targets.carbs, targets.fat],
-          backgroundColor: palette.target }
+                            palette.protein, palette.carbs, palette.fat],
+          yAxisID: 'yKcal' },
+        { label: `Average grams (${loggedLabel})`,
+          data: [null, null, null, avgProtein, avgCarbs, avgFat],
+          backgroundColor: [palette.cal, palette.burned, palette.net,
+                            palette.protein, palette.carbs, palette.fat],
+          yAxisID: 'yGrams' },
+        { label: 'Target kcal',
+          data: [targets.calories, targets.burned, targets.calories - targets.burned, null, null, null],
+          backgroundColor: palette.target,
+          yAxisID: 'yKcal' },
+        { label: 'Target grams',
+          data: [null, null, null, targets.protein, targets.carbs, targets.fat],
+          backgroundColor: palette.target,
+          yAxisID: 'yGrams' },
       ]
     },
-    options: { responsive: true, scales: { y: { beginAtZero: true } } }
+    options: {
+      responsive: true,
+      skipNull: true,
+      scales: {
+        yKcal:  { type: 'linear', position: 'left',  beginAtZero: true,
+                  title: { display: true, text: 'kcal' } },
+        yGrams: { type: 'linear', position: 'right', beginAtZero: true,
+                  title: { display: true, text: 'grams' },
+                  grid: { drawOnChartArea: false } },
+      }
+    }
   });
 </script>
 {% endblock %}
