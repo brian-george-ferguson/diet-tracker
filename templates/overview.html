@@ -142,15 +142,19 @@
     options: { responsive: true }
   });
 
+  const loggedIdx = series.calories
+    .map((c, i) => c > 0 ? i : -1)
+    .filter(i => i >= 0);
+  const pick = (arr) => loggedIdx.map(i => arr[i]);
   const avg = (arr) => arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : 0;
   new Chart(document.getElementById('avgChart'), {
     type: 'bar',
     data: {
       labels: ['Intake', 'Burned', 'Net', 'Protein (g)', 'Carbs (g)', 'Fat (g)'],
       datasets: [
-        { label: 'Average',
-          data: [avg(series.calories), avg(series.burned), avg(series.net),
-                 avg(series.protein), avg(series.carbs), avg(series.fat)],
+        { label: `Average (${loggedIdx.length} logged ${loggedIdx.length === 1 ? 'day' : 'days'})`,
+          data: [avg(pick(series.calories)), avg(pick(series.burned)), avg(pick(series.net)),
+                 avg(pick(series.protein)), avg(pick(series.carbs)), avg(pick(series.fat))],
           backgroundColor: [palette.cal, palette.burned, palette.net,
                             palette.protein, palette.carbs, palette.fat] },
         { label: 'Target',
